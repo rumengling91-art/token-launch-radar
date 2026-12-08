@@ -5,6 +5,15 @@ token would be worth if the protocol's record stayed as it is — and shows a
 reader how to farm each one. It does not predict whether or when a token is
 issued.
 
+## Disclaimer
+
+This is research, not financial advice and not investment advice. Implied
+values are this entry's own model estimates from a sealed DefiLlama snapshot
+dated 2026-11-14; they are not a recommendation to use any protocol, and
+nothing here promises a token, an airdrop or any return. Protocol names are
+used only to identify the protocols in that public data. Do your own research
+before using any protocol, and never put in money you cannot afford to lose.
+
 ## The model
 
 Implied value follows only from the sealed snapshot's own figures: TVL times
