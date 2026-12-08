@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launch Radar — pre-token protocols ranked by implied value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="sweep" aria-hidden="true"></span>
+    <div>
+      <div class="brand-name">LAUNCH RADAR</div>
+      <div class="brand-sub">Token launches, ranked before they happen</div>
+    </div>
+  </div>
+  <div class="top-meta">
+    <span id="meta-snapshot">Snapshot —</span>
+    <span id="meta-model">radar-2 model</span>
+    <span>DefiLlama protocol index</span>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="lede">
+    <div>
+      <h1 id="headline">Watchlist protocols, ranked by implied value</h1>
+      <p class="lede-text">The watchlist is the floor: every protocol with at least $50M of TVL and no token on record. The early radar adds every other rankable pre-token protocol below that floor. Implied value is a model of what a token would be worth if the protocol's record stayed as it is — not a promise, and not a prediction of when or whether a token launches.</p>
+      <p class="lede-text small">Wrapped, staked and bridged products of tokens that already trade, and exchanges' own books, are not launches: they are set aside, never ranked.</p>
+    </div>
+    <div class="facts" id="facts"></div>
+  </section>
+
+  <section class="controls" aria-label="Board controls">
+    <div class="field">
+      <label for="q">Search</label>
+      <input type="search" id="q" placeholder="Name, slug, category or chain" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="category">Category</label>
+      <select id="category" aria-label="Filter by category"></select>
+    </div>
+    <div class="field">
+      <label for="chain">Chain</label>
+      <select id="chain" aria-label="Filter by chain"></select>
+    </div>
+    <div class="field">
+      <span class="field-label">Token status</span>
+      <div class="tabs" role="group" aria-label="Token status">
+        <button type="button" id="tab-pre" aria-pressed="true">Pre-token</button>
+        <button type="button" id="tab-live" aria-pressed="false">Live token</button>
+      </div>
+    </div>
+    <span class="count" id="count"></span>
+  </section>
+
+  <div class="board-layout">
+    <section class="panel board-panel" aria-label="Ranked board">
+      <div class="table-wrap">
+        <table id="board-table">
+          <caption>Pre-token protocols, strongest implied value first. Select a row for its model and farm plan.</caption>
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" data-sort="rank">Rank</button></th>
+              <th scope="col"><button type="button" data-sort="name">Protocol</button></th>
+              <th scope="col"><button type="button" data-sort="tvl">TVL</button></th>
+              <th scope="col"><button type="button" data-sort="growth">7d</button></th>
+              <th scope="col"><button type="button" data-sort="age">Age</button></th>
+              <th scope="col"><button type="button" data-sort="implied">Implied value</button></th>
+              <th scope="col">Token</th>
+            </tr>
+          </thead>
+          <tbody id="board-body"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>
+          <h2>No protocol matches that filter</h2>
+          <p>Clear the search or pick another category or chain to see the board again.</p>
+          <button class="button primary" type="button" id="clear-filters">Clear filters</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel detail" id="detail" aria-label="Protocol detail">
+      <div class="detail-empty" id="detail-empty">
+        <h2>Select a protocol</h2>
+        <p>Choose any row in the board to see its model breakdown — TVL, seven-day growth, age with no token, chain breadth — and its six-step farm plan with what each step costs and how long it takes.</p>
+      </div>
+      <div id="detail-body" hidden></div>
+    </aside>
+  </div>
+
+  <section class="panel model" aria-label="How implied value is computed">
+    <h2>How implied value is computed</h2>
+    <p class="sub">One function scores every protocol. No name is special-cased, and no row is hand-picked.</p>
+    <div class="formula" id="formula"></div>
+    <p class="sub" id="model-note"></p>
+  </section>
+
+  <footer class="foot">
+    <span id="foot-note"></span>
+  </footer>
+</main>
+
+<script src="../data.js"></script>
+<script src="farm.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
