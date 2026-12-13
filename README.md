@@ -20,18 +20,21 @@ nothing here promises a token, an airdrop or any return. Protocol names are
 used only to identify the protocols in that public data. Do your own research
 before using any protocol, and never put in money you cannot afford to lose.
 
-## The model
+## The model (radar-3)
 
-Implied value follows only from the sealed snapshot's own figures: TVL times
-0.18, times a growth factor from the seven-day TVL change (clamped to −50%…+150%,
-weighted 0.6), times a maturity factor from how long the protocol has run with
-no token (0.5 rising to 1.0 over four years), times a breadth factor for how
-many chains it runs on (2% per chain, up to five). Protocols whose token
-already trades are set aside at their market cap, never ranked; wrapped,
-staked and bridged products of tokens that already trade, and exchanges' own
-books, are not launches and are ranked by nobody. The board covers the
-snapshot's whole 40-protocol watchlist and adds every other rankable pre-token
-protocol below the watchlist floor.
+No coefficient is hand-tuned and no protocol is named: both halves are fit
+from the sealed snapshot at run time, deterministically. Launch value is a
+Huber-robust log-log size curve — market cap on TVL over the snapshot peers
+that record both — plus each category's median residual shrunk by n/(n+8).
+Launch odds are a logistic fit of "records a token" over the rankable peer
+universe (log TVL, age with no token, seven-day growth, chain breadth,
+category token rate), scored on a deterministic slug-hash holdout (AUC and
+Brier shown on the page) before refitting on every peer. Implied value =
+launch value × launch odds. Every snapshot protocol is accounted for on the
+page: ranked pre-token, live-token peers set aside from ranking, or set
+aside with a counted reason (wrapped/staked/bridged products, exchanges'
+own books, versioned pools). Each row carries a FARM / MARGINAL / WAIT
+verdict and farm economics: capital, sunk gas, hold, break-even airdrop.
 
 ## Run it
 

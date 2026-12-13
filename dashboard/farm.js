@@ -138,7 +138,7 @@
       { text: 'Set up a fresh wallet for ' + p.name + ' only, fund it with $' + capital + ' of USDC plus a little ' + gas + ' on ' + chain + ' for gas, and keep its seed phrase offline.', cost: 'about $3 of gas for the first transaction', time: '10 minutes' },
       { text: actionFor(p, capital, chain), cost: '$' + capital + ' of capital and about $' + gasFee + ' of gas', time: '15 minutes to set up' },
       { text: weeklyFor(p), cost: 'about $2 of gas a week', time: '10 minutes a week' },
-      { text: 'Hold the position for at least ' + hold + ' days so the activity is counted in more than one snapshot of the protocol.', cost: 'the $' + capital + ' stays in the position', time: hold + ' days' },
+      { text: 'Hold the position for at least ' + hold + ' days so the activity is counted in more than one snapshot of the protocol. Total sunk gas over the hold is about $' + (3 + gasFee + 2 * Math.ceil(hold / 7)) + ', so an airdrop worth more than that breaks even and the $' + capital + ' capital is recoverable if the position holds.', cost: 'the $' + capital + ' stays in the position, about $' + (3 + gasFee + 2 * Math.ceil(hold / 7)) + ' of gas in all', time: hold + ' days' },
       { text: pointsFor(p) + ' Claim only from the link the protocol itself publishes, and never pay anyone to claim for you.', cost: 'no fee to check, and never pay to claim', time: '10 minutes' },
       { text: 'Write the wallet, the dates and every transaction for ' + p.name + ' in a farm log, and set a reminder to unwind the position if its TVL falls by half or its points page closes.', cost: 'nothing but the log', time: '5 minutes' }
     ].map(stepText);

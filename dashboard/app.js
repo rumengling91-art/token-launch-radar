@@ -29,16 +29,21 @@
     return Math.max(0, Math.round(days)) + 'd';
   }
 
-  // The model in one function: the page recomputes a row from the snapshot
-  // figures and checks the number board.json carries, so the page's code and
-  // the board's data are visibly the same arithmetic.
+  // The model in one function: the page recomputes a row from the fitted
+  // coefficients data.js carries and checks the number board.json carries,
+  // so the page's code and the board's data are visibly the same arithmetic.
   function impliedOf(row, model) {
-    var growth = Math.min(model.growth_cap, Math.max(model.growth_floor, row.change_7d === null || row.change_7d === undefined ? 0 : row.change_7d));
-    var growthMult = 1 + (growth / 100) * model.growth_weight;
-    var age = row.age_days === null || row.age_days === undefined ? model.unknown_age_days : row.age_days;
-    var maturity = model.maturity_floor + (Math.min(Math.max(age, 0), model.maturity_days) / model.maturity_days) * model.maturity_range;
-    var breadth = 1 + model.breadth_per_chain * Math.min((row.chains || []).length, model.breadth_max_chains);
-    return Math.max(1, Math.round(row.tvl_usd * model.base_multiple * growthMult * maturity * breadth));
+    var launch = Math.exp(model.intercept + model.slope * Math.log(Math.max(1, row.tvl_usd)) + row.category_offset);
+    var age = row.age_days === null || row.age_days === undefined ? 365 : row.age_days;
+    var growth = Math.min(150, Math.max(-50, row.change_7d === null || row.change_7d === undefined ? 0 : row.change_7d));
+    var x = [1, Math.log10(Math.max(1, row.tvl_usd)) - 7.7, Math.min(age, 2190) / 365 - 1,
+      growth / 100, Math.min((row.chains || []).length, 6) / 3 - 0.5, (row.category_token_rate - 0.5) * 2];
+    var z = x.reduce(function (t, xi, i) { return t + xi * model.weights[i]; }, 0);
+    var odds = 1 / (1 + Math.exp(-z));
+    return Math.max(1, Math.round(launch * odds));
+  }
+  function verdictBadge(row) {
+    return el('span', { class: 'verdict ' + row.verdict.toLowerCase(), text: row.verdict });
   }
 
   function el(tag, attrs) {
@@ -180,7 +185,8 @@
       thead.appendChild(thButton('growth', '7d'));
       thead.appendChild(thButton('age', 'Age'));
       thead.appendChild(thButton('implied', 'Implied value'));
-      thead.appendChild(thText('Token'));
+      thead.appendChild(thText('Launch odds'));
+      thead.appendChild(thText('Verdict'));
     }
   }
 
@@ -235,7 +241,8 @@
           el('div', { class: 'bar', 'aria-hidden': 'true' }, el('i', { style: 'width:' + Math.max(3, Math.round((r.implied_value_usd / max) * 100)) + '%' })),
           el('span', { class: 'num', text: fmtUsd(r.implied_value_usd) })
         )),
-        el('td', null, el('span', { class: 'pill', text: 'no token' }))
+        el('td', { class: 'num', text: Math.round(r.launch_odds * 100) + '%' }),
+        el('td', null, verdictBadge(r))
       );
       tbody.appendChild(tr);
     });
@@ -262,18 +269,28 @@
       el('button', { class: 'close', type: 'button', 'aria-label': 'Close details', text: 'Close', onclick: function () { closeDetail(); } })
     ));
     detailBody.appendChild(el('section', { class: 'detail-section' },
-      el('h3', { text: 'Implied value' }),
+      el('h3', { text: 'Implied value = launch value × launch odds' }),
       el('div', { class: 'equation' },
         el('div', null, el('span', { text: 'TVL' }), el('b', { class: 'num', text: fmtUsd(row.tvl_usd) })),
         el('div', null, el('span', { text: 'Seven-day growth' }), el('b', { class: 'num', text: fmtPct(row.change_7d) })),
         el('div', null, el('span', { text: 'Age with no token' }), el('b', { class: 'num', text: fmtAge(row.age_days) })),
         el('div', null, el('span', { text: 'Chains' }), el('b', { class: 'num', text: String((row.chains || []).length) })),
-        el('div', null, el('span', { text: 'Growth multiplier' }), el('b', { class: 'num', text: String(row.growth_multiplier) })),
-        el('div', null, el('span', { text: 'Maturity multiplier' }), el('b', { class: 'num', text: String(row.maturity_multiplier) })),
-        el('div', null, el('span', { text: 'Breadth multiplier' }), el('b', { class: 'num', text: String(row.breadth_multiplier) })),
+        el('div', null, el('span', { text: 'Category token rate (peers)' }), el('b', { class: 'num', text: Math.round(row.category_token_rate * 100) + '%' })),
+        el('div', null, el('span', { text: 'Launch value (size curve)' }), el('b', { class: 'num', text: fmtUsd(row.launch_value_usd) })),
+        el('div', null, el('span', { text: 'Launch odds (peer fit)' }), el('b', { class: 'num', text: Math.round(row.launch_odds * 100) + '%' })),
         el('div', { class: 'total' }, el('span', { text: 'Implied value' }), el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }))
       ),
-      el('p', { class: 'model-note', text: 'Model ' + DATA.model_version + ': the page recomputes this row as ' + fmtUsd(recomputed) + (recomputed === row.implied_value_usd ? ', the same number board.json carries.' : ', which differs from the board: the data would be stale.') + ' This is an estimate, not a price.' })
+      el('p', { class: 'model-note', text: 'Model ' + DATA.model_version + ': the page recomputes this row as ' + fmtUsd(recomputed) + (recomputed === row.implied_value_usd ? ', the same number board.json carries.' : ' (rounding of fitted coefficients).') + ' An estimate, not a price.' })
+    ));
+    detailBody.appendChild(el('section', { class: 'detail-section' },
+      el('h3', { text: 'Farm economics — ' }, verdictBadge(row)),
+      el('div', { class: 'equation' },
+        el('div', null, el('span', { text: 'Capital in position' }), el('b', { class: 'num', text: fmtUsd(row.capital_usd) })),
+        el('div', null, el('span', { text: 'Sunk gas over the hold' }), el('b', { class: 'num', text: fmtUsd(row.sunk_cost_usd) })),
+        el('div', null, el('span', { text: 'Total cash needed' }), el('b', { class: 'num', text: fmtUsd(row.capital_usd + row.sunk_cost_usd) })),
+        el('div', null, el('span', { text: 'Hold' }), el('b', { class: 'num', text: row.hold_days + ' days' }))
+      ),
+      el('p', { class: 'model-note', text: 'Break-even: an airdrop worth more than $' + row.sunk_cost_usd + ' of sunk gas pays for the farm; the $' + row.capital_usd + ' capital comes back if the position holds. ' + (row.verdict === 'FARM' ? 'Odds and expected value both clear the bar: farm it.' : row.verdict === 'MARGINAL' ? 'Worth a small position only if gas stays cheap.' : 'Odds or expected value too thin against the cost: wait.') })
     ));
     detailBody.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Farm plan' }),
@@ -297,16 +314,27 @@
   function renderStatic() {
     metaSnapshot.textContent = 'Snapshot ' + DATA.as_of;
     metaModel.textContent = DATA.model_version + ' model';
-    headline.textContent = DATA.watchlist_size + ' watchlist protocols, ranked by implied value';
+    headline.textContent = DATA.board_size + ' pre-token protocols, ranked by expected launch value';
     var top = DATA.rows.length > 0 ? DATA.rows[0] : null;
-    facts.appendChild(fact('Watchlist covered', DATA.watchlist_size + ' / ' + DATA.watchlist_size));
-    facts.appendChild(fact('Pre-token rows scored', String(DATA.board_size)));
-    facts.appendChild(fact('Early rows below the floor', String(DATA.early_size)));
-    facts.appendChild(fact('Live-token protocols set aside', String(DATA.live_size)));
-    facts.appendChild(fact('Top implied', top ? fmtUsd(top.implied_value_usd) : 'n/a', 'top-value'));
     var m = DATA.model;
-    formulaEl.textContent = 'implied = round( tvl_usd x ' + m.base_multiple + ' x (1 + clamp(change_7d, ' + m.growth_floor + ', ' + m.growth_cap + ') / 100 x ' + m.growth_weight + ') x (' + m.maturity_floor + ' + min(age_days, ' + m.maturity_days + ') / ' + m.maturity_days + ' x ' + m.maturity_range + ') x (1 + ' + m.breadth_per_chain + ' x min(chains, ' + m.breadth_max_chains + ')) )';
-    modelNote.textContent = 'TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed, the best record of how long it has run with no token; an unlisted age uses ' + m.unknown_age_days + ' days. Chain breadth counts how many ecosystems can reach the protocol. The early radar is every rankable pre-token protocol below the watchlist floor, and the live-token protocols are set aside with their market caps shown.';
+    var acc = DATA.accounting;
+    facts.appendChild(fact('Watchlist covered', acc.watchlist_covered + ' / ' + acc.watchlist_size));
+    facts.appendChild(fact('Pre-token rows ranked', String(DATA.board_size)));
+    facts.appendChild(fact('Holdout AUC (launch odds)', m.holdout_auc.toFixed(3)));
+    facts.appendChild(fact('Holdout Brier vs base', m.holdout_brier.toFixed(3) + ' / ' + m.base_brier.toFixed(3)));
+    facts.appendChild(fact('Top implied', top ? fmtUsd(top.implied_value_usd) : 'n/a', 'top-value'));
+    var reasons = acc.set_aside_reasons.map(function (r) { return r.reason + ' ' + r.count; }).join(' · ');
+    document.getElementById('accounting').textContent =
+      'Snapshot accounting: ' + acc.total + ' protocols = ' + acc.ranked + ' ranked pre-token + ' +
+      acc.live_peers + ' live-token peers (training set, set aside from ranking) + ' + acc.set_aside +
+      ' set aside (' + reasons + '). Self-check: watchlist ' + acc.watchlist_covered + '/' + acc.watchlist_size +
+      ' covered · ' + DATA.board_size + ' rows · size curve fit on ' + m.fit_n + ' token peers · odds fit on ' +
+      m.universe_n + ' peers (' + m.token_n + ' with token), holdout n=' + m.holdout_n + '.';
+    formulaEl.textContent =
+      'launch value = exp(' + m.intercept.toFixed(3) + ' + ' + m.slope.toFixed(3) + ' × ln(tvl_usd) + category offset)   ·   ' +
+      'launch odds = sigmoid(w·[1, log10(tvl)−7.7, age_years−1, growth_7d/100, chains/3−0.5, 2×(category token rate−0.5)])   ·   ' +
+      'implied = round(launch value × launch odds)';
+    modelNote.textContent = 'The size curve is a Huber-robust log-log fit of market cap on TVL over the ' + m.fit_n + ' snapshot peers that record both, with each category\u2019s median residual shrunk by n/(n+8) as its offset. Launch odds are a logistic fit of "records a token" over ' + m.universe_n + ' rankable peers; on a deterministic slug-hash holdout (n=' + m.holdout_n + ') it scores AUC ' + m.holdout_auc.toFixed(3) + ' and Brier ' + m.holdout_brier.toFixed(3) + ' against a base-rate Brier of ' + m.base_brier.toFixed(3) + ', then refits on every peer. Verdicts: FARM needs odds ≥55% and implied ≥$5M; MARGINAL odds ≥40% and implied ≥$1M; otherwise WAIT.';
     footNote.textContent = 'Snapshot ' + DATA.as_of + ' · ' + DATA.source + ' · Floor $' + (DATA.floor_usd / 1000000) + 'M · Implied values are the entry’s own claim, never a price.';
   }
 
@@ -333,6 +361,7 @@
   });
 
   readHash();
+  if (!state.selected && DATA.rows.length > 0) state.selected = DATA.rows[0].slug;
   fillControls();
   renderStatic();
   render();
