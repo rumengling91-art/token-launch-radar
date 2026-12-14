@@ -233,20 +233,47 @@ function peerFeatures(p: SnapshotProtocol, asOf: string, rate: number): number[]
 
 const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));
 
-/** Logistic fit by fixed-step gradient descent with light L2: same input, same weights. */
+/**
+ * Logistic fit by fixed-step gradient descent with light L2, run to
+ * convergence (largest weight step below 1e-7, capped at 10,000 passes):
+ * same input, same weights, and no under-trained odds.
+ */
 function trainLogistic(rows: SnapshotProtocol[], asOf: string, rates: Map<string, number>): number[] {
+  const samples = rows.map((p) => ({
+    x: peerFeatures(p, asOf, rates.get(p.category ?? 'Other') ?? 0.5),
+    y: isPreToken(p) ? 0 : 1,
+  }));
   const w = [0, 0, 0, 0, 0, 0];
-  for (let iter = 0; iter < 800; iter++) {
+  for (let iter = 0; iter < 10_000; iter++) {
     const g = [0, 0, 0, 0, 0, 0];
-    for (const p of rows) {
-      const x = peerFeatures(p, asOf, rates.get(p.category ?? 'Other') ?? 0.5);
-      const y = isPreToken(p) ? 0 : 1;
+    for (const { x, y } of samples) {
       const err = sigmoid(x.reduce((t, xi, i) => t + xi * w[i]!, 0)) - y;
       x.forEach((xi, i) => { g[i]! += err * xi; });
     }
-    for (let i = 0; i < w.length; i++) w[i]! -= 0.05 * (g[i]! / rows.length + (i === 0 ? 0 : 0.01 * w[i]!));
+    let largestStep = 0;
+    for (let i = 0; i < w.length; i++) {
+      const step = 0.05 * (g[i]! / rows.length + (i === 0 ? 0 : 0.01 * w[i]!));
+      w[i]! -= step;
+      largestStep = Math.max(largestStep, Math.abs(step));
+    }
+    if (largestStep < 1e-7) break;
   }
   return w;
+}
+
+/** Smoothed category token rates from one set of peers, and no other. */
+function categoryRates(rows: SnapshotProtocol[]): Map<string, number> {
+  const tally = new Map<string, { n: number; t: number }>();
+  for (const p of rows) {
+    const key = p.category ?? 'Other';
+    const c = tally.get(key) ?? { n: 0, t: 0 };
+    c.n += 1;
+    if (!isPreToken(p)) c.t += 1;
+    tally.set(key, c);
+  }
+  const rates = new Map<string, number>();
+  for (const [key, c] of tally) rates.set(key, (c.t + 2) / (c.n + 4));
+  return rates;
 }
 
 /**
@@ -285,22 +312,16 @@ export function fitModel(snapshot: Snapshot): FittedModel {
   }
 
   const universe = snapshot.protocols.filter((p) => setAsideReason(p) === null);
-  const tally = new Map<string, { n: number; t: number }>();
-  for (const p of universe) {
-    const key = p.category ?? 'Other';
-    const c = tally.get(key) ?? { n: 0, t: 0 };
-    c.n += 1;
-    if (!isPreToken(p)) c.t += 1;
-    tally.set(key, c);
-  }
-  const categoryTokenRate = new Map<string, number>();
-  for (const [key, c] of tally) categoryTokenRate.set(key, (c.t + 2) / (c.n + 4));
+  const categoryTokenRate = categoryRates(universe);
 
   const holdout = universe.filter((p) => slugHash(p.slug) % 5 === 0);
   const train = universe.filter((p) => slugHash(p.slug) % 5 !== 0);
-  const holdWeights = trainLogistic(train, snapshot.as_of, categoryTokenRate);
+  // The holdout is scored clean: its category rates are tallied from the
+  // train split alone, so no holdout label leaks into its own feature.
+  const trainRate = categoryRates(train);
+  const holdWeights = trainLogistic(train, snapshot.as_of, trainRate);
   const predict = (w: number[], p: SnapshotProtocol): number =>
-    sigmoid(peerFeatures(p, snapshot.as_of, categoryTokenRate.get(p.category ?? 'Other') ?? 0.5).reduce((t, xi, i) => t + xi * w[i]!, 0));
+    sigmoid(peerFeatures(p, snapshot.as_of, trainRate.get(p.category ?? 'Other') ?? 0.5).reduce((t, xi, i) => t + xi * w[i]!, 0));
   const pos = holdout.filter((p) => !isPreToken(p));
   const neg = holdout.filter((p) => isPreToken(p));
   let wins = 0;

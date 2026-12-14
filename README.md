@@ -28,8 +28,10 @@ Huber-robust log-log size curve — market cap on TVL over the snapshot peers
 that record both — plus each category's median residual shrunk by n/(n+8).
 Launch odds are a logistic fit of "records a token" over the rankable peer
 universe (log TVL, age with no token, seven-day growth, chain breadth,
-category token rate), scored on a deterministic slug-hash holdout (AUC and
-Brier shown on the page) before refitting on every peer. Implied value =
+category token rate), scored on a deterministic slug-hash holdout —
+category rates tallied from the train split alone, so no holdout label leaks
+into its own feature; AUC and Brier shown on the page — before refitting on
+every peer. The logistic fit runs to convergence, not a fixed pass count. Implied value =
 launch value × launch odds. Every snapshot protocol is accounted for on the
 page: ranked pre-token, live-token peers set aside from ranking, or set
 aside with a counted reason (wrapped/staked/bridged products, exchanges'

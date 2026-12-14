@@ -241,7 +241,7 @@
           el('div', { class: 'bar', 'aria-hidden': 'true' }, el('i', { style: 'width:' + Math.max(3, Math.round((r.implied_value_usd / max) * 100)) + '%' })),
           el('span', { class: 'num', text: fmtUsd(r.implied_value_usd) })
         )),
-        el('td', { class: 'num', text: Math.round(r.launch_odds * 100) + '%' }),
+        el('td', { class: 'num', text: (r.launch_odds * 100).toFixed(1) + '%' }),
         el('td', null, verdictBadge(r))
       );
       tbody.appendChild(tr);
@@ -277,7 +277,7 @@
         el('div', null, el('span', { text: 'Chains' }), el('b', { class: 'num', text: String((row.chains || []).length) })),
         el('div', null, el('span', { text: 'Category token rate (peers)' }), el('b', { class: 'num', text: Math.round(row.category_token_rate * 100) + '%' })),
         el('div', null, el('span', { text: 'Launch value (size curve)' }), el('b', { class: 'num', text: fmtUsd(row.launch_value_usd) })),
-        el('div', null, el('span', { text: 'Launch odds (peer fit)' }), el('b', { class: 'num', text: Math.round(row.launch_odds * 100) + '%' })),
+        el('div', null, el('span', { text: 'Launch odds (peer fit)' }), el('b', { class: 'num', text: (row.launch_odds * 100).toFixed(1) + '%' })),
         el('div', { class: 'total' }, el('span', { text: 'Implied value' }), el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }))
       ),
       el('p', { class: 'model-note', text: 'Model ' + DATA.model_version + ': the page recomputes this row as ' + fmtUsd(recomputed) + (recomputed === row.implied_value_usd ? ', the same number board.json carries.' : ' (rounding of fitted coefficients).') + ' An estimate, not a price.' })
@@ -334,7 +334,7 @@
       'launch value = exp(' + m.intercept.toFixed(3) + ' + ' + m.slope.toFixed(3) + ' × ln(tvl_usd) + category offset)   ·   ' +
       'launch odds = sigmoid(w·[1, log10(tvl)−7.7, age_years−1, growth_7d/100, chains/3−0.5, 2×(category token rate−0.5)])   ·   ' +
       'implied = round(launch value × launch odds)';
-    modelNote.textContent = 'The size curve is a Huber-robust log-log fit of market cap on TVL over the ' + m.fit_n + ' snapshot peers that record both, with each category\u2019s median residual shrunk by n/(n+8) as its offset. Launch odds are a logistic fit of "records a token" over ' + m.universe_n + ' rankable peers; on a deterministic slug-hash holdout (n=' + m.holdout_n + ') it scores AUC ' + m.holdout_auc.toFixed(3) + ' and Brier ' + m.holdout_brier.toFixed(3) + ' against a base-rate Brier of ' + m.base_brier.toFixed(3) + ', then refits on every peer. Verdicts: FARM needs odds ≥55% and implied ≥$5M; MARGINAL odds ≥40% and implied ≥$1M; otherwise WAIT.';
+    modelNote.textContent = 'The size curve is a Huber-robust log-log fit of market cap on TVL over the ' + m.fit_n + ' snapshot peers that record both, with each category\u2019s median residual shrunk by n/(n+8) as its offset. Launch odds are a logistic fit of "records a token" over ' + m.universe_n + ' rankable peers; on a deterministic slug-hash holdout (n=' + m.holdout_n + ', category rates tallied from the train split alone so no holdout label leaks into its own feature) it scores AUC ' + m.holdout_auc.toFixed(3) + ' and Brier ' + m.holdout_brier.toFixed(3) + ' against a base-rate Brier of ' + m.base_brier.toFixed(3) + ', then refits on every peer. Verdicts: FARM needs odds ≥55% and implied ≥$5M; MARGINAL odds ≥40% and implied ≥$1M; otherwise WAIT.';
     footNote.textContent = 'Snapshot ' + DATA.as_of + ' · ' + DATA.source + ' · Floor $' + (DATA.floor_usd / 1000000) + 'M · Implied values are the entry’s own claim, never a price.';
   }
 
